@@ -1,0 +1,121 @@
+---
+title: "Four browser issues I found while listening to PDFs"
+description: Four faults in how Chrome and Firefox read tables to screen reader users, found while testing tagged PDFs. Each PDF passes PDF/UA validation, so none of them can be caught by checking the file. What NVDA and VoiceOver said, and the reports.
+pubDatetime: 2026-12-22T21:47:00Z
+timezone: Europe/Istanbul
+tags:
+  - accessibility
+  - pdf
+  - typfolio
+---
+
+I work on Typfolio, an open-source library for generating accessible PDFs in the browser from Typst templates, and on its dev tools. That has kept PDF accessibility close on my radar for a while.
+
+For a long time, checking a PDF meant running veraPDF and seeing it pass. Then I started listening to the same files with a screen reader, and I kept noticing one problem after another.
+
+veraPDF was not at fault, and neither were the files. A validator checks the tags in the file, and the tags were correct. The problems were in the next step, where the PDF viewer turns those tags into what the screen reader is given. For HTML that step is written down and tested in every browser. For PDF it is still an early draft, so each viewer does it its own way. I wrote about this in [the previous post](/posts/between-pdf-tags-and-speech/).
+
+Along the way, those tests turned into four issues reported to Chrome and Firefox. This post goes through them one by one, and what they say about the state of PDF accessibility on the web.
+
+## How I test
+
+The routine is the same each time. I make a PDF with one small table and check its tags with veraPDF against PDF/UA-1. I open it in the browser's built-in viewer, start a screen reader, jump to the table and move through its cells. I write down what is spoken, word for word. Then I repeat it with the same table written as a plain HTML page.
+
+The table is tiny: two students, Ada and Ben, and their scores for autumn and spring.
+
+## 1. Firefox and VoiceOver: "Table not found"
+
+This is the one from the previous post. In Firefox on macOS, VoiceOver's "find next table" command answers "Table not found" on a correctly tagged PDF. NVDA on Windows reads the same table in the same viewer.
+
+The table is there in what Firefox hands to macOS, but it has no size: the table, its rows and its cells are all 0 by 0. VoiceOver appears to skip what has no size.
+
+Reported in November as [pdf.js issue 22597](https://github.com/mozilla/pdf.js/issues/22597). When I last looked, another person had measured the same on Firefox Nightly and suggested ways to fix it.
+
+## 2. Firefox and NVDA: the wrong column headers
+
+Next I gave the table a second header level: "Score" spans two columns, with "Autumn" and "Spring" under it.
+
+| Student | Score | |
+| --- | --- | --- |
+| | Autumn | Spring |
+| Ada | 9 | 8 |
+| Ben | 7 | 6 |
+
+Ada's 9 is an autumn score. In Firefox's PDF viewer, NVDA announces it as "Spring Score, column 2, 9". The 8 next to it gets no column header at all: "column 3, 8".
+
+I made three versions of the PDF, because a PDF can name a cell's headers in more than one way: with `Scope` on the header cells, with a `Headers` list on each data cell, or with both. All three pass validation. All three are read wrongly in the same way.
+
+The same table as an HTML page, in the same Firefox with the same NVDA, is read correctly: "Autumn Score, column 2, 9".
+
+My reading of the cause, which I have not confirmed: the viewer passes the column span on as `aria-colspan`, and Firefox does not use that attribute for a table's layout. There is a Firefox bug about that from 2015. So "Score" ends up one column wide and everything under it shifts.
+
+Reported as [Bugzilla 2109046](https://bugzilla.mozilla.org/show_bug.cgi?id=2109046), with the three PDFs and the HTML page attached.
+
+## 3. Chrome and NVDA: no table at all
+
+Chrome's PDF viewer does less. With the simplest version of the table, one header row and two data rows, NVDA's "next table" key answers "no next table". The table navigation keys say "Not in a table cell". Reading down the page, each row comes out as one line of text: "Ada 9 8". The heading, tagged as level 1, is announced as level 2.
+
+Chrome has a newer mode behind a flag, `PdfTags`. With it NVDA does find a table, "with 3 rows and 3 columns", but the three header cells arrive as one cell: "Student Autumn Spring".
+
+I did not discover this one. It is an open Chromium issue, raised by people from the PDF Association, and a useful thread to read: the first two attempts to reproduce it on Google's side did not succeed, because nobody had written down the exact keys and the exact speech. I added both, with the test file, as a comment on [issue 590410735](https://issues.chromium.org/issues/590410735).
+
+## 4. Chrome and VoiceOver: a table below the window
+
+The last one surprised me, because it is not about PDF.
+
+While testing HTML versions of these tables in Chrome with VoiceOver, one table kept getting "Table not found". It was always the one that started just below the visible part of the window. Make the window taller, and it was found.
+
+A hand-written page with nothing but a tall block and a plain table fails the same way. Safari finds the table on the same page. In what Chrome hands to macOS, the table that is below the window has a height of 0, the same kind of fault as in the first issue, in a different place.
+
+Reported as [Chromium issue 599508791](https://issues.chromium.org/issues/599508791).
+
+I keep it in this list for a reason. It shows that the HTML side has bugs too. The difference is that a bug there is everybody's bug, on every web page, in a part of the browser that is specified and tested.
+
+## Where that leaves PDF on the web
+
+What I have measured so far, for a correctly tagged table:
+
+| Viewer | Screen reader | Result |
+| --- | --- | --- |
+| Adobe Acrobat Reader | NVDA, JAWS | Read as a table |
+| Firefox | NVDA | Read as a table; nested headers are wrong |
+| Firefox | VoiceOver | "Table not found" |
+| Chrome | NVDA | No table |
+| Chrome | VoiceOver | No table |
+| Preview, Safari | VoiceOver | Read as a table; the summary is never spoken |
+
+The Firefox and Chrome rows with NVDA are from this month, on Firefox 162 and Chrome 159. The others are from November.
+
+Three things stand out to me.
+
+- **The file was correct every time.** Nothing an author can check would have caught any of this.
+- **The best result is in the viewer fewest people use on the web.** Most PDFs are opened in the browser.
+- **Each fault belongs to a different project.** pdf.js, Firefox's accessibility engine, Chrome's PDF viewer, Chrome itself. Each fix has its own owner and its own release.
+
+## A view for inspecting this step
+
+Listening is slow. It needs the right machine, the right browser and a screen reader, every time. So Typfolio's dev tools now have a Readers view, made to support this kind of inspection. Next to a PDF's tags it shows what two viewers build from them: Firefox's viewer and Chrome's tagged mode. Every table is drawn as a grid, with the role each cell gets and the headers the viewer attaches to it.
+
+Here is the simple table from issue 3. On Chrome's side the three header cells are one cell, as NVDA heard it:
+
+![The Readers view on the simple table: Firefox's side shows three column headers, Chrome's side shows one cell "Student Autumn Spring"](@/assets/posts/four-browser-issues-pdf-tables/readers-simple-table.png)
+
+And the nested table from issue 2, with Ada's 9 selected:
+
+![The Readers view's Firefox side on the nested table with the cell 9 selected: Ada is a row header and the cell's headers are Autumn, Score, Ada and Student](@/assets/posts/four-browser-issues-pdf-tables/readers-nested-table.png)
+
+On Firefox's side everything looks right here, and that is worth noticing. The view shows what the viewer writes into the page. The wrong headers appear one step later, inside Firefox, which is where the report places them.
+
+The view is a model, written from the viewers' source code. It does not ask a browser for anything, it does not show sizes, and it does not cover Acrobat, Preview or Safari. It is for looking, and it does not replace listening.
+
+## What this does not show
+
+It is a narrow study. Tables only. One Mac and one Windows virtual machine. The keys were sent by a script and the speech was read from the screen readers' own logs; nobody sat and pressed them by hand. Three of the four are issues I opened, one of them in November, and the fourth is a comment on an existing issue. None of mine has been confirmed by its project yet. The cause I gave for the Firefox headers is my reading, not a diagnosis.
+
+The test files are attached to each report.
+
+## What I am trying next
+
+Three of these four faults have something in common: the same table, written as HTML, is read correctly. Browsers are good at handing HTML to a screen reader; that path is specified, tested and used by every web page. So I have started a separate project that does the obvious thing with that fact. It reads a tagged PDF's structure and turns it into plain HTML, with a real table, real headers and real lists, and lets the browser do the rest.
+
+It is an early prototype. On the tables from this post it gave the right headers in Firefox with NVDA, a table in Chrome where there was none, and a table VoiceOver could find in Firefox. It does not fix the fourth issue, which is in the HTML path itself, and it has so far been listened to on one file. I will write about it when there is more to show.
