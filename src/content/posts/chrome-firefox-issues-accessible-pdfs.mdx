@@ -1,5 +1,6 @@
 ---
-title: "Four browser issues I found while listening to PDFs"
+title: "Chrome and Firefox issues I found on the way to accessible PDFs"
+subtitle: Four table faults with NVDA and VoiceOver, in files that pass PDF/UA validation.
 description: Four faults in how Chrome and Firefox read tables to screen reader users, found while testing tagged PDFs. Each PDF passes PDF/UA validation, so none of them can be caught by checking the file. What NVDA and VoiceOver said, and the reports.
 pubDatetime: 2026-12-22T21:47:00Z
 timezone: Europe/Istanbul
@@ -98,11 +99,11 @@ Listening is slow. It needs the right machine, the right browser and a screen re
 
 Here is the simple table from issue 3. On Chrome's side the three header cells are one cell, as NVDA heard it:
 
-![The Readers view on the simple table: Firefox's side shows three column headers, Chrome's side shows one cell "Student Autumn Spring"](@/assets/posts/four-browser-issues-pdf-tables/readers-simple-table.png)
+![The Readers view on the simple table: Firefox's side shows three column headers, Chrome's side shows one cell "Student Autumn Spring"](@/assets/posts/chrome-firefox-issues-accessible-pdfs/readers-simple-table.png)
 
 And the nested table from issue 2, with Ada's 9 selected:
 
-![The Readers view's Firefox side on the nested table with the cell 9 selected: Ada is a row header and the cell's headers are Autumn, Score, Ada and Student](@/assets/posts/four-browser-issues-pdf-tables/readers-nested-table.png)
+![The Readers view's Firefox side on the nested table with the cell 9 selected: Ada is a row header and the cell's headers are Autumn, Score, Ada and Student](@/assets/posts/chrome-firefox-issues-accessible-pdfs/readers-nested-table.png)
 
 On Firefox's side everything looks right here, and that is worth noticing. The view shows what the viewer writes into the page. The wrong headers appear one step later, inside Firefox, which is where the report places them.
 
