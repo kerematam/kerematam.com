@@ -1,0 +1,74 @@
+---
+title: "A reader view for tagged PDFs: an early prototype"
+subtitle: Turn the PDF's tags into plain HTML and let the browser hand that to the screen reader.
+description: Browsers pass HTML to screen readers well and tagged PDFs badly. An early prototype that translates a tagged PDF into plain HTML, what NVDA and VoiceOver said on its output, and what it does not do yet.
+pubDatetime: 2026-12-24T22:06:00Z
+timezone: Europe/Istanbul
+draft: true
+tags:
+  - accessibility
+  - pdf
+---
+
+The last three posts were about one problem. A PDF can carry correct tags and a screen reader user can still get the wrong table, or no table, because the PDF viewer in the browser does not pass the tags on well. [The first](/posts/accessible-pdfs/) showed it on one table, [the second](/posts/between-pdf-tags-and-speech/) explained why, and [the third](/posts/chrome-firefox-issues-accessible-pdfs/) listed the issues I reported to Chrome and Firefox.
+
+Reporting is slow, and each fix belongs to a different project. So I have started a small separate project that goes around the problem. This post says what it is and where it stands. It is short, and I will add to it as the work moves.
+
+## The idea
+
+Browsers do one thing very well: they pass HTML to screen readers. That path is specified, implemented everywhere and tested. The same browsers do the matching job for PDF each in their own way, because the specification for it is still an early draft.
+
+So the project does not try to repair each PDF viewer. It reads the tags of the PDF and writes ordinary HTML from them: a real table with real header cells, real headings, real lists. The browser does the rest.
+
+```text
+Tagged PDF  ->  pdf.js reads the file  ->  translator  ->  plain HTML  ->  browser  ->  screen reader
+```
+
+It works like the reader view a browser offers for articles. The PDF is read directly, the publisher does nothing, and the original PDF stays the official document. The file is read with [pdf.js](https://github.com/mozilla/pdf.js), Mozilla's PDF library, which already exposes the tag tree. The new part is the translator in the middle.
+
+Here is the test file from the earlier posts, three tagged tables made with Typst, after translation. This is the page at phone width:
+
+![The reader view at phone width. A heading "Scores" and three tables under their own headings: one with row headers, one with a header "Score" spanning the two columns "Autumn" and "Spring", and one with a plain header row.](@/assets/posts/reader-view-for-tagged-pdfs/reader-view-phone.png)
+
+It looks plain on purpose. It is the document's structure with the browser's default styling, so it reflows on a phone, zooms without sideways scrolling and takes the reader's own fonts and colours.
+
+## What the screen readers said
+
+I listened to that file in the reader view on 14 December 2026, with NVDA 2026.2 on Windows 11 and VoiceOver on macOS 26.6. The left column is the same table opened as a PDF in the browser's own viewer, from the earlier posts.
+
+| Browser and screen reader | PDF in the browser's viewer | Reader view |
+| --- | --- | --- |
+| Firefox, NVDA | Read, with the wrong header on nested columns: "Spring Score" on the cell under Autumn | Read, with the right headers: "Score Spring" on the cell under Spring |
+| Chrome, NVDA | No table | All three tables found and read |
+| Firefox, VoiceOver | "Table not found" | All three tables found and read |
+| Chrome, VoiceOver | No table | Found and read, with the limit below |
+| Safari, VoiceOver | Read, the table's summary never spoken | Read, the summary spoken |
+
+Row headers were spoken on moving down a column, for example "Ada, row 2, 9" in NVDA and "row 2 of 3 Ada 9" in VoiceOver. The table's summary was spoken on entering the table in every pair.
+
+Two things did not come out perfect, and both are the same on a table written by hand in HTML, so they are not the translator's:
+
+- **Chrome with VoiceOver did not find a table that started just below the visible part of the window.** This is the fourth issue in the previous post.
+- **VoiceOver speaks only the lower header on a nested table.** It says "Spring 8", not "Score Spring 8". NVDA speaks both levels.
+
+## Beyond tables
+
+The prototype was also run on 18 tagged PDFs: my own Typst files, one from LibreOffice, and the files pdf.js uses for its own accessibility tests. These were checked in Chromium's accessibility tree, not by listening.
+
+- All 18 translate without an error, with no broken internal link and no reference to a missing header cell.
+- A table that runs over four pages comes out as one table, and a list over two pages as one list.
+- Footnotes, cross references and outline entries become working links inside the page.
+- Document language, the language of a passage, alt text on figures and formulas, and MathML written by LaTeX are carried over.
+
+## What it does not do
+
+- **PDFs without tags.** If the structure is not in the file, there is nothing to pass on. This is not a tool that guesses structure.
+- **Forms.** Form fields are not handled yet.
+- **Small text faults.** A word hyphenated at a line end keeps a space, and code loses its indentation.
+- **Enough listening.** One file has been listened to, on one day, on browser versions older than the ones in the previous post. JAWS and Narrator have not been run. No file from Word, InDesign or Acrobat has been tried.
+
+Some of the gaps are in pdf.js itself, for example it does not pass on a list's numbering style, and it cannot tell that a paragraph continues on the next page. Those are candidates to report or fix there.
+
+## Where it stands
+
+It is a proof of concept of about 370 lines, and the code is not public yet. The next steps are more files, more listening, and a form people can use without me: a small library and a browser extension. I will update this post when there is more to show.
